@@ -1,0 +1,59 @@
+name: Publish npm package
+
+on:
+  push:
+    branches: [master]
+    paths: [package.json]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-npm
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    if: github.repository == 'SudoDotDog/Sudoo-Internationalization' && github.ref == 'refs/heads/master'
+    uses: ./.github/workflows/ci.yml
+    with:
+      release: true
+
+  publish:
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      NPM_CONFIG_REGISTRY: https://registry.npmjs.org/
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          package-manager-cache: false
+          node-version: 24
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: npm-package
+      - name: Check the package and published versions
+        id: check
+        run: |
+          tar -xOf package.tgz package/package.json > manifest.json
+          npm view @sudoo/internationalization versions --json > versions.json
+          node <<'NODE'
+          const assert = require('node:assert/strict');
+          const { appendFileSync } = require('node:fs');
+          const { name, version } = require('./manifest.json');
+          const versions = require('./versions.json');
+          assert.equal(name, '@sudoo/internationalization');
+          assert.match(version, /^\d+\.\d+\.\d+$/);
+          assert.ok(Array.isArray(versions));
+          const publish = !versions.includes(version);
+          console.log(name, version, publish ? 'ready to publish' : 'already published');
+          appendFileSync(process.env.GITHUB_OUTPUT, 'publish=' + publish + '\n');
+          NODE
+      - name: Publish with npm trusted publishing
+        if: steps.check.outputs.publish == 'true'
+        run: npm publish ./package.tgz --access public --ignore-scripts
