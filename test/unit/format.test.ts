@@ -80,4 +80,17 @@ describe('Given a {Format} class', (): void => {
 
         expect(format.get(key, placeholder)).toEqual(`${value} ${placeholder}`);
     });
+
+    it("formats repeated names in translated order and leaves raw messages unchanged", (): void => {
+
+        const format = SudooFormat.create({
+            label: "{app} — {name} ({name})",
+        }, {
+            label: "{name} ({name}) — {app}",
+        });
+
+        expect(format.get("label", { name: "R&D $& {app}", app: "Studio" }))
+            .toBe("Studio — R&D $& {app} (R&D $& {app})");
+        expect(format.raw("label")).toBe("{app} — {name} ({name})");
+    });
 });

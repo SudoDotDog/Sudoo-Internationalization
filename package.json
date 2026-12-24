@@ -1,7 +1,7 @@
 {
   "name": "@sudoo/internationalization",
   "packageManager": "yarn@4.5.1",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "description": "I18n",
   "repository": {
     "type": "git",

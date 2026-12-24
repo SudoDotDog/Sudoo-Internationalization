@@ -18,15 +18,16 @@ npm install @sudoo/internationalization --save
 ## Usage
 
 ```ts
-import { LOCALE, SudooFormat, SudooInternationalization } from "@sudoo/internationalization";
+import { SudooFormat, SudooInternationalization } from "@sudoo/internationalization";
+import { IETF_LOCALE } from "@sudoo/locale";
 
-const i18n: SudooInternationalization = SudooInternationalization.create(LOCALE.ENGLISH_UNITED_STATES);
-i18n.set(LOCALE.ENGLISH_UNITED_STATES, {
+const i18n: SudooInternationalization = SudooInternationalization.create(IETF_LOCALE.ENGLISH_UNITED_STATES);
+i18n.set(IETF_LOCALE.ENGLISH_UNITED_STATES, {
     simple: 'foo bar {}',
     named: 'foo bar {value}',
 });
 
-const formatter: SudooFormat = i18n.format(LOCALE.ENGLISH_UNITED_STATES);
+const formatter: SudooFormat = i18n.format(IETF_LOCALE.ENGLISH_UNITED_STATES);
 
 console.log(formatter.get('simple', 2000)); // foo bar 2000
 console.log(formatter.get('named', {
@@ -34,4 +35,19 @@ console.log(formatter.get('named', {
 })); // foo bar 2000
 ```
 
-This document is working in progress, for all usage features, see source code.
+## Placeholder values
+
+Each `{}` consumes the next positional value. Each `{name}` uses the named
+value at every occurrence, in the order chosen by the translation. You can
+mix positional values and records. When records share a key, the last record
+supplies its value.
+
+The formatter inserts values as literal text. It preserves dollar signs and
+braces in the input values and leaves missing placeholders in the message.
+
+```ts
+import { fillMessage } from "@sudoo/internationalization";
+
+fillMessage("{} {name} / {name}", 1, { name: "A $& {B}" });
+// "1 A $& {B} / A $& {B}"
+```

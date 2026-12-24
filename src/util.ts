@@ -8,50 +8,44 @@ import { BasicReplacement, PROFILE, RecordReplacement, Replacement } from "./dec
 
 export const fillBasicReplacementMessage = (message: string, placeholder: string, replacement: BasicReplacement): string => {
 
-    if (typeof replacement === "undefined") {
-        return message.replace(placeholder, "undefined");
+    const value = String(replacement);
+    if (/^\{[^{}]+\}$/u.test(placeholder)) {
+        return message.replaceAll(placeholder, () => value);
     }
-
-    if (replacement === null) {
-        return message.replace(placeholder, "null");
-    }
-
-    if (typeof replacement === "string"
-        || typeof replacement === "number"
-        || typeof replacement === "boolean") {
-        return message.replace(placeholder, replacement.toString());
-    }
-
-    if (replacement instanceof Date) {
-        return message.replace(placeholder, replacement.toString());
-    }
-
-    return message.replace(placeholder, typeof replacement);
+    return message.replace(placeholder, () => value);
 };
 
 export const fillRecordReplacementMessage = (message: string, replacement: RecordReplacement): string => {
 
-    const keys: string[] = Object.keys(replacement);
-
-    return keys.reduce<string>((previous: string, currentKey: string) => {
-
-        const currentReplacement: BasicReplacement = replacement[currentKey];
-        return fillBasicReplacementMessage(previous, `{${currentKey}}`, currentReplacement);
-    }, message);
+    return fillMessage(message, replacement);
 };
 
 export const fillMessage = (message: string, ...replacements: Replacement[]): string => {
 
-    return replacements.reduce<string>((previous: string, replacement: Replacement) => {
+    if (replacements.length === 0) {
+        return message;
+    }
 
-        if (replacement instanceof Date
-            || replacement === null
-            || typeof replacement !== "object") {
-
-            return fillBasicReplacementMessage(previous, "{}", replacement as any as BasicReplacement);
+    const positional: BasicReplacement[] = [];
+    const named = new Map<string, BasicReplacement>();
+    for (const replacement of replacements) {
+        if (replacement instanceof Date || replacement === null || typeof replacement !== "object") {
+            positional.push(replacement);
+        } else {
+            for (const key of Object.keys(replacement)) {
+                named.set(key, replacement[key]);
+            }
         }
-        return fillRecordReplacementMessage(message, replacement);
-    }, message);
+    }
+
+    // Match only the original template. Values can contain both dollar signs and braces.
+    let index = 0;
+    return message.replace(/\{([^{}]*)\}/gu, (token: string, key: string) => {
+        if (key === "") {
+            return index < positional.length ? String(positional[index++]) : token;
+        }
+        return named.has(key) ? String(named.get(key)) : token;
+    });
 };
 
 export const profileOrEmpty = (profile?: PROFILE): PROFILE => {
